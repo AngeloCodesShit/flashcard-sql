@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flashcard — SQL</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f2ee;
+    --card-bg: #ffffff;
+    --card-back: #1a1a1a;
+    --text: #1a1a1a;
+    --muted: #888;
+    --border: #e0dbd3;
+    --accent: #2d5be3;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Outfit', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    padding: 60px 24px 100px;
+  }
+
+  .page { max-width: 680px; margin: 0 auto; }
+
+  nav {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 64px;
+  }
+  nav button {
+    padding: 7px 18px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  nav button:hover, nav button.active {
+    background: var(--text);
+    color: var(--bg);
+    border-color: var(--text);
+  }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  /* FLASHCARDS */
+  .counter {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+  }
+  .counter span { color: var(--text); font-weight: 500; }
+
+  .scene {
+    perspective: 1000px;
+    margin-bottom: 28px;
+    cursor: pointer;
+  }
+
+  .card {
+    width: 100%;
+    min-height: 260px;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .card.flipped { transform: rotateY(180deg); }
+
+  .face {
+    position: absolute;
+    inset: 0;
+    min-height: 260px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 16px;
+    padding: 44px 48px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .face-front {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+  }
+  .face-back {
+    background: var(--card-back);
+    color: #f5f2ee;
+    transform: rotateY(180deg);
+  }
+
+  .face-label {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    font-weight: 400;
+  }
+  .face-back .face-label { color: #555; }
+
+  .face-q {
+    font-family: 'Lora', serif;
+    font-size: clamp(17px, 2.5vw, 22px);
+    line-height: 1.45;
+    font-weight: 600;
+  }
+
+  .face-a {
+    font-size: 14px;
+    line-height: 1.8;
+    font-weight: 300;
+    color: #d0cdc8;
+  }
+  .face-a strong { color: #ffffff; font-weight: 500; }
+  .face-a em { color: #bbb; font-style: italic; }
+  .face-a code {
+    font-family: monospace;
+    font-size: 12.5px;
+    background: rgba(255,255,255,0.1);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #aecbfa;
+  }
+  .face-a ul { padding-left: 18px; margin-top: 4px; }
+  .face-a ul li { margin-bottom: 5px; }
+
+  .hint {
+    font-size: 11px;
+    color: #ccc5bb;
+    margin-top: 28px;
+    letter-spacing: 0.05em;
+  }
+  .face-front .hint { color: var(--muted); }
+
+  .cat-tag {
+    display: inline-block;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 6px;
+    margin-bottom: 18px;
+    font-weight: 500;
+    align-self: flex-start;
+  }
+  .cat-base  { background: #e8f5e9; color: #2e7d32; }
+  .cat-ddl   { background: #fff3e0; color: #b85c00; }
+  .cat-dml   { background: #e8f0fe; color: #1a56c4; }
+  .face-back .cat-base { background: rgba(46,125,50,0.2);   color: #81c784; }
+  .face-back .cat-ddl  { background: rgba(184,92,0,0.2);    color: #ffb56b; }
+  .face-back .cat-dml  { background: rgba(26,86,196,0.2);   color: #7aabff; }
+
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .btn-nav {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--text);
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn-nav:hover { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .btn-shuffle {
+    padding: 10px 22px;
+    border-radius: 22px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: 'Outfit', sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+    cursor: pointer;
+    margin-left: auto;
+    transition: all 0.15s;
+    letter-spacing: 0.03em;
+  }
+  .btn-shuffle:hover { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  .cat-filters { display: flex; gap: 8px; margin-bottom: 40px; flex-wrap: wrap; }
+  .cat-pill {
+    padding: 5px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: transparent;
+    font-family: 'Outfit', sans-serif;
+    font-size: 12px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .cat-pill.active, .cat-pill:hover {
+    background: var(--text); color: var(--bg); border-color: var(--text);
+  }
+
+  /* SUMMARY */
+  .summary-title {
+    font-family: 'Lora', serif;
+    font-size: 28px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .summary-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 52px;
+  }
+
+  .sum-block { margin-bottom: 52px; }
+  .sum-block-title {
+    font-family: 'Lora', serif;
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sum-topic { margin-bottom: 26px; }
+  .sum-topic-name {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+  .sum-topic p, .sum-topic ul {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #444;
+  }
+  .sum-topic ul { padding-left: 18px; margin-top: 4px; }
+  .sum-topic ul li { margin-bottom: 4px; }
+  .sum-topic strong { color: var(--text); font-weight: 500; }
+  .sum-topic code {
+    font-family: monospace;
+    font-size: 12.5px;
+    background: #ebe7e1;
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: #333;
+  }
+
+  @media (max-width: 520px) {
+    .face { padding: 30px 26px; }
+    body { padding: 40px 16px 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <nav>
+    <button class="active" onclick="showSection('cards', this)">Flashcard</button>
+    <button onclick="showSection('summary', this)">Riassunto</button>
+  </nav>
+
+  <!-- FLASHCARDS -->
+  <div id="cards" class="section active">
+    <div class="cat-filters">
+      <button class="cat-pill active" data-cat="all" onclick="filterCat(this)">Tutte</button>
+      <button class="cat-pill" data-cat="base" onclick="filterCat(this)">Basi e Modello</button>
+      <button class="cat-pill" data-cat="ddl" onclick="filterCat(this)">DDL e Vincoli</button>
+      <button class="cat-pill" data-cat="dml" onclick="filterCat(this)">DML e SELECT</button>
+    </div>
+
+    <div class="counter"><span id="cur">1</span> / <span id="tot">1</span></div>
+
+    <div class="scene" onclick="flip()">
+      <div class="card" id="card">
+        <div class="face face-front">
+          <span class="cat-tag" id="ftag"></span>
+          <div class="face-label">Domanda</div>
+          <div class="face-q" id="fq"></div>
+          <div class="hint">clicca per girare</div>
+        </div>
+        <div class="face face-back">
+          <span class="cat-tag" id="btag"></span>
+          <div class="face-label">Risposta</div>
+          <div class="face-a" id="ba"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button class="btn-nav" title="Precedente" onclick="go(-1)">←</button>
+      <button class="btn-nav" title="Prossima" onclick="go(1)">→</button>
+      <button class="btn-shuffle" onclick="shuffle()">⇄ Mescola</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div id="summary" class="section">
+    <div class="summary-title">Riassunto</div>
+    <div class="summary-sub">SQL — dalle basi alla query avanzata</div>
+
+    <div class="sum-block">
+      <div class="sum-block-title">Basi e Modello relazionale</div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Cos'è SQL</div>
+        <p>SQL (Structured Query Language) nasce negli anni '70 nei laboratori IBM con il progetto SEQUEL di Chamberlin e Boyce. Standardizzato dall'ISO nel 1987, è oggi il linguaggio universale per interagire con i database relazionali (MySQL, PostgreSQL, SQLite, Oracle e altri). È un linguaggio <strong>dichiarativo</strong>: si specifica <em>cosa</em> si vuole ottenere, non <em>come</em>. Non esistono cicli o condizioni esplicite come nei linguaggi classici.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Le tre macro-categorie</div>
+        <ul>
+          <li><strong>DDL</strong> (Data Definition Language): gestisce la struttura — <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>.</li>
+          <li><strong>DML</strong> (Data Manipulation Language): gestisce i dati — <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>SELECT</code>.</li>
+          <li><strong>DCL</strong> (Data Control Language): gestisce i permessi — <code>GRANT</code>, <code>REVOKE</code>.</li>
+        </ul>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Tabelle, righe e colonne</div>
+        <p>Una <strong>tabella</strong> è la struttura fondamentale: le <strong>colonne</strong> (attributi) definiscono il tipo di dato, le <strong>righe</strong> (record o tuple) contengono i dati reali. La cella è il valore di una colonna per una specifica riga.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Chiave primaria e chiave esterna</div>
+        <p>La <strong>chiave primaria (PRIMARY KEY)</strong> identifica univocamente ogni riga: non può essere NULL, deve essere unica e non cambia nel tempo. La <strong>chiave esterna (FOREIGN KEY)</strong> è un campo che punta alla chiave primaria di un'altra tabella, creando una relazione. Questo meccanismo garantisce l'<strong>integrità referenziale</strong> e permette la <strong>normalizzazione</strong>: i dati non vengono duplicati, ma referenziati.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Tipi di dato principali</div>
+        <ul>
+          <li><code>INT</code>: numero intero.</li>
+          <li><code>VARCHAR(n)</code>: testo variabile fino a n caratteri.</li>
+          <li><code>CHAR(n)</code>: testo di lunghezza fissa esattamente n caratteri.</li>
+          <li><code>DECIMAL(p,s)</code>: numero decimale con p cifre totali e s decimali.</li>
+          <li><code>DATE</code>: data nel formato <code>YYYY-MM-DD</code>.</li>
+          <li><code>BOOLEAN</code>: vero/falso.</li>
+          <li><code>TEXT</code>: testo di lunghezza illimitata.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sum-block">
+      <div class="sum-block-title">DDL e Vincoli</div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">CREATE, ALTER, DROP</div>
+        <p><strong>CREATE TABLE</strong> crea una nuova tabella vuota specificando colonne, tipi e vincoli. <strong>ALTER TABLE</strong> modifica la struttura di una tabella esistente senza perdere i dati (aggiunge o rimuove colonne e vincoli). <strong>DROP TABLE</strong> elimina tabella e tutti i dati in modo irreversibile — effettuare sempre un backup prima.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">Vincoli di colonna</div>
+        <ul>
+          <li><strong>NOT NULL</strong>: obbliga la presenza di un valore; il campo non può essere lasciato vuoto.</li>
+          <li><strong>NULL</strong>: comportamento di default, il campo può essere assente. NULL non è zero né stringa vuota: è assenza di valore.</li>
+          <li><strong>DEFAULT</strong>: assegna un valore predefinito quando l'INSERT non specifica il campo.</li>
+          <li><strong>CHECK</strong>: definisce una condizione booleana che il valore deve soddisfare (es. <code>voto BETWEEN 1 AND 10</code>).</li>
+          <li><strong>UNIQUE</strong>: garantisce che non esistano due righe con lo stesso valore. Diversamente dalla PRIMARY KEY, ammette NULL.</li>
+          <li><strong>PRIMARY KEY</strong>: unione di NOT NULL + UNIQUE + significato di identificatore principale. Una sola per tabella, può essere composta.</li>
+        </ul>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">FOREIGN KEY e azioni referenziali</div>
+        <p>La FOREIGN KEY garantisce che il valore inserito corrisponda a una chiave primaria nella tabella padre. Le <strong>azioni referenziali</strong> definiscono il comportamento della tabella figlia alla cancellazione o modifica del padre:</p>
+        <ul>
+          <li><strong>CASCADE</strong>: elimina (o aggiorna) automaticamente i figli collegati.</li>
+          <li><strong>NO ACTION</strong>: blocca l'operazione se esistono figli, restituendo un errore.</li>
+          <li><strong>SET NULL</strong>: imposta la FK a NULL nei figli (la colonna deve accettare NULL).</li>
+          <li><strong>SET DEFAULT</strong>: imposta la FK al valore DEFAULT definito sulla colonna.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sum-block">
+      <div class="sum-block-title">DML e SELECT</div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">INSERT INTO</div>
+        <p>Aggiunge una o più righe a una tabella. La forma raccomandata specifica esplicitamente le colonne: <code>INSERT INTO tabella (col1, col2) VALUES (val1, val2)</code>. I valori testuali vanno tra apici singoli, i numeri no. Le colonne con DEFAULT o che accettano NULL possono essere omesse.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">UPDATE</div>
+        <p>Modifica valori in righe esistenti. <strong>Attenzione</strong>: senza la clausola <code>WHERE</code>, l'aggiornamento viene applicato a <em>tutte</em> le righe della tabella. Verificare sempre il filtro prima di eseguire.</p>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">SELECT — proiezione, selezione, congiunzione</div>
+        <ul>
+          <li><strong>Proiezione</strong>: scegliere le colonne con <code>SELECT col1, col2</code>. L'asterisco <code>*</code> restituisce tutte le colonne.</li>
+          <li><strong>DISTINCT</strong>: elimina le righe duplicate dal risultato.</li>
+          <li><strong>ORDER BY</strong>: ordina il risultato per una o più colonne; <code>ASC</code> crescente (default), <code>DESC</code> decrescente.</li>
+          <li><strong>Selezione</strong>: filtrare le righe con <code>WHERE condizione</code>.</li>
+          <li><strong>Congiunzione</strong>: combinare dati da più tabelle con <code>JOIN ... ON ...</code>.</li>
+        </ul>
+      </div>
+
+      <div class="sum-topic">
+        <div class="sum-topic-name">WHERE — operatori e filtri</div>
+        <ul>
+          <li><strong>Confronto</strong>: <code>=</code>, <code>&lt;&gt;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>.</li>
+          <li><strong>Logici</strong>: <code>AND</code> (entrambe vere), <code>OR</code> (almeno una vera), <code>NOT</code> (inverte).</li>
+          <li><strong>LIKE</strong>: ricerca per pattern. <code>%</code> sostituisce qualsiasi sequenza di caratteri; <code>_</code> sostituisce esattamente un carattere.</li>
+          <li><strong>BETWEEN a AND b</strong>: intervallo con estremi inclusi. Funziona con numeri, date e testo.</li>
+          <li><strong>IN (lista)</strong>: verifica se il valore appartiene a un insieme. <code>NOT IN</code> lo esclude.</li>
+          <li><strong>IS NULL / IS NOT NULL</strong>: unico modo corretto per verificare l'assenza di valore. Non usare mai <code>= NULL</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const CARDS = [
+  // BASI
+  { cat:'base', q:'Cos\'è SQL e da dove nasce?', a:'<strong>Structured Query Language</strong>: linguaggio standard per interagire con i database relazionali. Nasce negli anni \'70 in IBM con il progetto SEQUEL di Chamberlin e Boyce. Standardizzato dall\'ISO nel <strong>1987</strong>. Usato da MySQL, PostgreSQL, SQLite, Oracle e molti altri.' },
+  { cat:'base', q:'Cosa significa che SQL è "dichiarativo"?', a:'Si specifica <strong>cosa</strong> si vuole ottenere, non <em>come</em> ottenerlo. Il DBMS sceglie autonomamente il modo più efficiente. Non esistono cicli <code>for</code> né <code>if</code> espliciti come in Python o C++.' },
+  { cat:'base', q:'Quali sono le tre macro-categorie di SQL?', a:'<ul><li><strong>DDL</strong> (Data Definition Language): struttura — <code>CREATE</code>, <code>ALTER</code>, <code>DROP</code>.</li><li><strong>DML</strong> (Data Manipulation Language): dati — <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>, <code>SELECT</code>.</li><li><strong>DCL</strong> (Data Control Language): permessi — <code>GRANT</code>, <code>REVOKE</code>.</li></ul>' },
+  { cat:'base', q:'Cos\'è una tabella nel modello relazionale?', a:'La struttura fondamentale di un database relazionale. Composta da <strong>colonne</strong> (attributi, definiscono il tipo di dato) e <strong>righe</strong> (record o tuple, contengono i dati reali). La cella è il valore di una colonna per una specifica riga.' },
+  { cat:'base', q:'Cos\'è la chiave primaria (PRIMARY KEY)?', a:'Campo (o combinazione di campi) che <strong>identifica univocamente ogni riga</strong>. Tre regole ferree:<ul><li>Non può essere <code>NULL</code>.</li><li>Deve essere unica: nessuna duplicazione.</li><li>Non cambia nel tempo.</li></ul>Esempio: un <code>id_studente</code> numerico è stabile e garantito unico.' },
+  { cat:'base', q:'Cos\'è la chiave esterna (FOREIGN KEY)?', a:'Campo di una tabella che <strong>punta alla chiave primaria di un\'altra tabella</strong>. Crea una relazione tra le due tabelle e garantisce l\'<strong>integrità referenziale</strong>: non può esistere un record figlio che punta a un padre inesistente.' },
+  { cat:'base', q:'Cos\'è la normalizzazione?', a:'Tecnica per <strong>evitare la duplicazione dei dati</strong>. Invece di ripetere nome e cognome in più tabelle, si usa una chiave esterna che punta alla tabella originale. Se un dato cambia, lo si modifica in un solo posto e tutti i riferimenti risultano automaticamente aggiornati.' },
+  { cat:'base', q:'Qual è la differenza tra VARCHAR e CHAR?', a:'<strong>VARCHAR(n)</strong>: testo a lunghezza <em>variabile</em>, fino a n caratteri. Occupa solo lo spazio necessario.<br><br><strong>CHAR(n)</strong>: testo a lunghezza <em>fissa</em> esattamente n caratteri. Se il valore è più corto, viene riempito con spazi. Usato per codici di lunghezza nota (es. <code>\'5A\'</code>).' },
+  { cat:'base', q:'Come si rappresenta NULL in SQL? È uguale a zero o a stringa vuota?', a:'<strong>NULL è l\'assenza di valore</strong>, non è zero né stringa vuota <code>\'\'</code>. Due valori NULL non sono mai uguali tra loro. Per questo si usa <code>IS NULL</code> e non <code>= NULL</code> nelle query.' },
+
+  // DDL
+  { cat:'ddl', q:'Cosa fa CREATE TABLE?', a:'Crea una <strong>nuova tabella vuota</strong>. Si specifica il nome della tabella e, per ogni colonna, nome, tipo di dato e vincoli.<br><br><code>CREATE TABLE STUDENTI (<br>&nbsp;&nbsp;id INT PRIMARY KEY,<br>&nbsp;&nbsp;nome VARCHAR(50) NOT NULL<br>);</code>' },
+  { cat:'ddl', q:'Cosa fa ALTER TABLE?', a:'Modifica la <strong>struttura di una tabella esistente</strong> senza perdere i dati. Permette di:<ul><li>Aggiungere una colonna: <code>ADD COLUMN</code></li><li>Rimuovere una colonna: <code>DROP COLUMN</code></li><li>Aggiungere un vincolo: <code>ADD CONSTRAINT</code></li><li>Rimuovere un vincolo: <code>DROP CONSTRAINT</code></li></ul>' },
+  { cat:'ddl', q:'Cosa fa DROP TABLE? Perché è pericoloso?', a:'Elimina completamente una tabella: <strong>struttura e tutti i dati</strong>. L\'operazione è <strong>irreversibile</strong>: non chiede conferma e non può essere annullata. Prima di usarlo in produzione, effettuare sempre un backup.<br><em>Diverso da DELETE, che rimuove solo i dati lasciando la struttura.</em>' },
+  { cat:'ddl', q:'Cosa fa il vincolo NOT NULL?', a:'Obbliga ogni riga ad avere un valore in quella colonna. <strong>Inserire un record senza quel campo genera un errore</strong>. Va usato per tutti i campi obbligatori: nome, cognome, data di nascita.' },
+  { cat:'ddl', q:'Cosa fa il vincolo DEFAULT?', a:'Assegna un <strong>valore predefinito</strong> al campo quando l\'INSERT non lo specifica esplicitamente.<br><br><code>classe VARCHAR(5) DEFAULT \'5A\'</code><br><br>Se si inserisce uno studente senza specificare la classe, il DBMS usa <code>\'5A\'</code> automaticamente.' },
+  { cat:'ddl', q:'Cosa fa il vincolo CHECK?', a:'Definisce una <strong>condizione booleana</strong> che il valore deve soddisfare. Se la condizione è falsa, l\'inserimento o la modifica viene rifiutata.<ul><li><code>CHECK (voto BETWEEN 1 AND 10)</code></li><li><code>CHECK (anno_nascita > 1990)</code></li><li><code>CHECK (genere IN (\'M\', \'F\', \'N\'))</code></li></ul>' },
+  { cat:'ddl', q:'Differenza tra PRIMARY KEY e UNIQUE?', a:'<strong>PRIMARY KEY</strong>: NOT NULL + UNIQUE + identificatore semantico principale. Una sola per tabella. Non ammette mai NULL.<br><br><strong>UNIQUE</strong>: garantisce l\'unicità dei valori ma può ammettere NULL (di solito uno solo per colonna). Si usa per email, codice fiscale, username.' },
+  { cat:'ddl', q:'Come si crea una PRIMARY KEY composta?', a:'Si definisce a <strong>livello di tabella</strong>, non di colonna:<br><br><code>CREATE TABLE ISCRIZIONI (<br>&nbsp;&nbsp;id_studente INT,<br>&nbsp;&nbsp;id_corso INT,<br>&nbsp;&nbsp;PRIMARY KEY (id_studente, id_corso)<br>);</code><br><br>Utile quando nessuna colonna da sola è univoca, ma la combinazione lo è.' },
+  { cat:'ddl', q:'Cosa fa ON DELETE CASCADE?', a:'Quando si elimina un record <strong>padre</strong>, tutti i record <strong>figli</strong> collegati vengono <strong>eliminati automaticamente</strong>.<br><br>Esempio: eliminando lo studente con id=1, tutti i suoi voti nella tabella VOTI vengono rimossi.' },
+  { cat:'ddl', q:'Differenza tra ON DELETE CASCADE e ON DELETE NO ACTION?', a:'<strong>CASCADE</strong>: elimina automaticamente tutti i figli collegati quando si elimina il padre.<br><br><strong>NO ACTION</strong>: <em>blocca</em> l\'eliminazione del padre se esistono figli collegati, restituendo un errore.' },
+  { cat:'ddl', q:'Cosa fa ON DELETE SET NULL?', a:'Quando si elimina il record padre, la chiave esterna nei record figli viene impostata a <strong>NULL</strong> (la colonna deve accettare NULL). I figli non vengono eliminati, ma perdono il riferimento al padre.' },
+
+  // DML + SELECT
+  { cat:'dml', q:'Qual è la forma raccomandata di INSERT INTO?', a:'Quella con <strong>lista di colonne esplicita</strong>:<br><br><code>INSERT INTO STUDENTI (id_studente, nome, cognome)<br>VALUES (1, \'Marco\', \'Rossi\');</code><br><br>I valori testuali vanno tra apici singoli, i numeri no. Le colonne con DEFAULT o NULL possono essere omesse.' },
+  { cat:'dml', q:'Cosa fa UPDATE senza WHERE?', a:'Aggiorna <strong>TUTTE le righe</strong> della tabella. È uno degli errori più comuni e devastanti in SQL.<br><br><em>Verificare sempre la clausola WHERE prima di eseguire un UPDATE.</em>' },
+  { cat:'dml', q:'Come si modificano più campi con UPDATE?', a:'Separando le assegnazioni con una virgola nella clausola SET:<br><br><code>UPDATE STUDENTI<br>SET classe = \'5B\', email = \'marco@scuola.it\'<br>WHERE id_studente = 1;</code>' },
+  { cat:'dml', q:'Cos\'è la SELECT e cosa restituisce?', a:'Il comando più importante di SQL. Permette di <strong>estrarre dati</strong> da una o più tabelle applicando filtri, ordinamenti e trasformazioni. Il risultato è una <strong>tabella temporanea</strong> (result set) che non viene salvata nel database.' },
+  { cat:'dml', q:'Cosa fa DISTINCT?', a:'Elimina le <strong>righe duplicate</strong> dal risultato della SELECT.<br><br><code>SELECT DISTINCT classe FROM STUDENTI;</code><br><br>Se ci sono tre studenti in 5A, senza DISTINCT <code>5A</code> appare tre volte. Con DISTINCT appare una sola volta.' },
+  { cat:'dml', q:'Cosa fa ORDER BY? Qual è il default?', a:'Ordina le righe del risultato in base a una o più colonne.<ul><li><strong>ASC</strong>: crescente (default, si può omettere).</li><li><strong>DESC</strong>: decrescente.</li></ul><code>SELECT * FROM VOTI ORDER BY voto DESC;</code><br>Ordine multiplo: <code>ORDER BY classe ASC, cognome ASC;</code>' },
+  { cat:'dml', q:'Quali sono i tre concetti fondamentali del modello relazionale e il loro equivalente SQL?', a:'<ul><li><strong>Proiezione</strong>: scegliere le colonne → <code>SELECT col1, col2</code></li><li><strong>Selezione</strong>: filtrare le righe → <code>WHERE condizione</code></li><li><strong>Congiunzione</strong>: combinare più tabelle → <code>JOIN ... ON ...</code></li></ul>' },
+  { cat:'dml', q:'Come funziona l\'operatore LIKE?', a:'Permette la <strong>ricerca per pattern</strong> nelle stringhe. Usa due wildcard:<ul><li><code>%</code>: qualsiasi sequenza di caratteri, anche vuota.</li><li><code>_</code>: esattamente un carattere qualsiasi.</li></ul>Esempi: <code>\'M%\'</code> → inizia con M; <code>\'%i\'</code> → finisce con i; <code>\'M___o\'</code> → 5 lettere, inizia M, finisce o.' },
+  { cat:'dml', q:'Cosa fa BETWEEN? Sono inclusi gli estremi?', a:'Verifica se un valore è compreso tra due estremi. Gli <strong>estremi sono inclusi</strong>.<br><br><code>WHERE voto BETWEEN 6 AND 8</code><br>Equivale a: <code>WHERE voto &gt;= 6 AND voto &lt;= 8</code><br><br>Funziona con numeri, date e testo (ordine alfabetico).' },
+  { cat:'dml', q:'Cosa fa IN? E NOT IN?', a:'<strong>IN</strong>: verifica se il valore appartiene a una lista specificata. Forma compatta per sostituire più condizioni OR.<br><br><code>WHERE classe IN (\'5A\', \'5B\', \'4A\')</code><br><br><strong>NOT IN</strong>: esclude i valori della lista.' },
+  { cat:'dml', q:'Perché non si usa "= NULL" in SQL?', a:'Perché NULL è <strong>assenza di valore</strong>, non è un valore confrontabile. Un confronto con = NULL non restituisce mai TRUE, nemmeno per le righe che sono NULL.<br><br>Si usa sempre:<ul><li><code>IS NULL</code>: il campo è assente.</li><li><code>IS NOT NULL</code>: il campo ha un valore.</li></ul>' },
+  { cat:'dml', q:'Differenza tra BETWEEN 6 AND 8 e IN (6, 7, 8)?', a:'In questo caso il risultato è <strong>identico</strong>.<br><br><strong>BETWEEN</strong>: utile per range ampi o con valori decimali (es. <code>BETWEEN 6.5 AND 8.5</code>).<br><strong>IN</strong>: utile quando i valori <em>non sono contigui</em> (es. <code>IN (1, 4, 9, 10)</code>).' },
+];
+
+const TAG_LABEL = { base: 'Basi e Modello', ddl: 'DDL e Vincoli', dml: 'DML e SELECT' };
+const TAG_CLS   = { base: 'cat-base', ddl: 'cat-ddl', dml: 'cat-dml' };
+
+let deck = [...CARDS];
+let idx = 0;
+
+function render() {
+  const c = deck[idx];
+  document.getElementById('fq').textContent = c.q;
+  document.getElementById('ba').innerHTML = c.a;
+  ['ftag','btag'].forEach(id => {
+    const el = document.getElementById(id);
+    el.className = 'cat-tag ' + TAG_CLS[c.cat];
+    el.textContent = TAG_LABEL[c.cat];
+  });
+  document.getElementById('cur').textContent = idx + 1;
+  document.getElementById('tot').textContent = deck.length;
+  document.getElementById('card').classList.remove('flipped');
+}
+
+function flip() { document.getElementById('card').classList.toggle('flipped'); }
+
+function go(dir) {
+  idx = (idx + dir + deck.length) % deck.length;
+  render();
+}
+
+function shuffle() {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  idx = 0;
+  render();
+}
+
+function filterCat(btn) {
+  document.querySelectorAll('.cat-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const cat = btn.dataset.cat;
+  deck = cat === 'all' ? [...CARDS] : CARDS.filter(c => c.cat === cat);
+  idx = 0;
+  render();
+}
+
+function showSection(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('cards').classList.contains('active')) return;
+  if (e.code === 'Space') { e.preventDefault(); flip(); }
+  else if (e.key === 'ArrowRight') go(1);
+  else if (e.key === 'ArrowLeft') go(-1);
+});
+
+render();
+</script>
+</body>
+</html>
